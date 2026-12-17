@@ -12,6 +12,7 @@ import {
   type IntegrationRule,
   type IntegrationSettingsPatch,
   type IntegrationSignInConsent,
+  type IntegrationSignInTarget,
   type IntegrationsView,
   type IntegrationView,
   integrationIdSchema,
@@ -39,6 +40,7 @@ import {
 } from "../yeses/integrationYeses";
 import { coverReviewed, MODE_WORDS, modeKeepOf, type OutsideCaller } from "../yeses/outsideYeses";
 import { markShared, SEVERAL_WORDS, sharedServiceRefusal } from "./accounts";
+import { answerOtherAccount, keepClientFile, otherAccountOf, signInRow } from "./ownAccounts";
 import { APP_EVENTS, appEventSource } from "./appEvents";
 import { AHEAD_WORDS, type AheadAnswer, askAhead } from "./askAhead";
 import type { IntegrationAskSent, IntegrationAskTaken } from "./askStore";
@@ -216,6 +218,7 @@ export class IntegrationsService {
         name: source.name,
         events: source.events.map(eventView),
       })),
+      ...otherAccountOf(this.options.bindings),
       ...(this.signInPage
         ? {
             signingIn: {
@@ -1376,6 +1379,7 @@ Do not repeat this call; read ${name} to check what happened first.`
   async signIn(
     kind: IntegrationKind,
     consent?: IntegrationSignInConsent,
+    target?: IntegrationSignInTarget,
   ): Promise<{ id: string; view: IntegrationsView }> {
     const binding = this.options.bindings.find((entry) => entry.kind === kind);
     if (!binding?.signIn)
@@ -1388,7 +1392,7 @@ Do not repeat this call; read ${name} to check what happened first.`
     // its kind's, so another row under that name stops the sign-in before the
     // browser opens and before any key is kept.
     const kindName = INTEGRATION_KIND_NAMES[kind];
-    const own = this.rows().find((row) => row.binding.kind === kind);
+    const own = signInRow(this.rows(), kind, target);
     const name = own ? this.viewOf(own).name : kindName;
     const holder = this.names.holder(name, { kind });
     if (holder && "row" in holder) {
@@ -1412,7 +1416,7 @@ Do not repeat this call; read ${name} to check what happened first.`
     // Aborted last, after the view that holds the new sign-in was pushed.
     const over = new AbortController();
     try {
-      const id = await binding.signIn(waiting.handle.signal, waiting.settle, over.signal);
+      const id = await binding.signIn(waiting.handle.signal, waiting.settle, over.signal, target);
       return { id, view: this.changed() };
     } catch (error) {
       const ended = waiting.ended();
@@ -1425,24 +1429,22 @@ Do not repeat this call; read ${name} to check what happened first.`
     }
   }
 
-  /**
-   * Keep the person's own client for a kind that signs in as one, from the
-   * file its place gave them (Google's client file). The file's secret goes
-   * into Secrets inside the binding and is never answered back; the next
-   * sign-in uses the client.
-   */
-  async keepClient(kind: IntegrationKind, file: string): Promise<IntegrationsView> {
-    const binding = this.options.bindings.find((entry) => entry.kind === kind);
-    if (!binding?.keepClientFile)
-      throw new IntegrationRefusal(
-        m.integrationsClientFileNotTaken({ name: INTEGRATION_KIND_NAMES[kind] }),
-      );
-    try {
-      await binding.keepClientFile(file);
-    } catch (error) {
-      throw new IntegrationRefusal(error instanceof Error ? error.message : String(error));
-    }
+  /** Keep one account's own client from its file (`keepClientFile`, `ownAccounts.ts`). */
+  async keepClient(
+    kind: IntegrationKind,
+    file: string,
+    target?: IntegrationSignInTarget,
+  ): Promise<IntegrationsView> {
+    await keepClientFile(this.options.bindings, kind, file, target);
     return this.changed();
+  }
+
+  async answerOtherAccount(
+    kind: IntegrationKind,
+    add: boolean,
+  ): Promise<{ id?: string; view: IntegrationsView }> {
+    const id = await answerOtherAccount(this.options.bindings, kind, add);
+    return { ...(id ? { id } : {}), view: this.changed() };
   }
 
   /**
@@ -1715,7 +1717,7 @@ Do not repeat this call; read ${name} to check what happened first.`
       ...(row.connection.held ? { held: row.connection.held } : {}),
       ...(row.connection.blocked ? { blocked: true as const } : {}),
       ...(row.connection.outOfCredits ? { outOfCredits: true as const } : {}),
-      ...(row.binding.client ? { client: row.binding.client() } : {}),
+      ...(row.binding.client ? { client: row.binding.client(row.connection.id) } : {}),
       ...(row.binding.asksItself ? { asker: row.binding.asksItself.name } : {}),
       actions: row.connection.actions.map((spec) => {
         const enabled = !row.settings.off?.includes(spec.name);

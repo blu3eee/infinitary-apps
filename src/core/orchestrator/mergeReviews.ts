@@ -421,7 +421,9 @@ export class MergeReviews {
    * The merge a review made, stored on it at the head it merged; answers the
    * receipt. Every route a review merges by ends here. `by` is who sent a
    * merge the app made, the captain's click or the app on its own, and is
-   * left out for one found already merged.
+   * left out for one found already merged. `newer` says the host put in a
+   * later push than the version the app sent, so the receipt says the merge
+   * was not approved (`MergeReview.receipt.approved`).
    */
   private storeReviewReceipt(
     taskId: string,
@@ -429,6 +431,7 @@ export class MergeReviews {
     head: string,
     sha?: string,
     by?: "captain" | "app",
+    newer?: boolean,
   ): { head: string; sha?: string } {
     const receipt = { head, ...(sha ? { sha } : {}) };
     const record = this.options.tasks.get(taskId);
@@ -444,7 +447,7 @@ export class MergeReviews {
                 ...(receipt.sha ? { sha: receipt.sha } : {}),
                 at: this.context.now(),
                 ...(by === "captain" ? { by } : {}),
-                ...(by ? { approved: true as const } : {}),
+                ...(by ? { approved: !newer } : {}),
               },
             }
           : item,
@@ -949,13 +952,17 @@ export class MergeReviews {
         ok: true,
         text: `Merged ${forge.label(change)}${forge.place ? ` on ${forge.place}` : ""}.${other.told}`,
         ...other.line,
-        receipt: this.storeReviewReceipt(
-          taskId,
-          review.id,
-          newer ?? candidate.headSha,
-          sha,
-          guard?.unattended ? "app" : "captain",
-        ),
+        receipt: {
+          ...this.storeReviewReceipt(
+            taskId,
+            review.id,
+            newer ?? candidate.headSha,
+            sha,
+            guard?.unattended ? "app" : "captain",
+            newer !== undefined,
+          ),
+          ...(newer ? { newer: true as const } : {}),
+        },
       };
     };
     let dispatched = false;

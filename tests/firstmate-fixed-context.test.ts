@@ -888,6 +888,13 @@ const LEDGER: { rule: string; home: Home; says: string }[] = [
     home: { guide: "task-settings" },
     says: "Files git ignores stay behind and go with the old copy unless keep names them.",
   },
+  // INF-14952 part C: a move stays out of the captain's view, so none is offered for work that
+  // needs the computer it is on.
+  {
+    rule: "no move is offered for a task whose crewmate said it needs its computer",
+    home: { guide: "task-settings" },
+    says: "Offer no move for a task whose crewmate said its next steps need the computer it is on.",
+  },
 ];
 
 /**

@@ -343,6 +343,27 @@ describe("buildCrewmateSystemPrompt (contract v2.0: policy only, one note per ba
     expect(prompt()).not.toContain("The captain's computers");
   });
 
+  it("keeps a move to another computer out of what the captain reads, once one runs work (INF-14952)", () => {
+    // The captain on INF-14952: "moving a task should not break continuity of anything. it
+    // should be almost not perceivable by the user".
+    const rule =
+      "A move of this task to another computer is the app's own step: never mention it on a card, in a thread or in an outcome, and never ask anyone to clear or cancel it. When your next steps need something only the computer this task runs on has, such as a device, a sign-in or files kept there, say so in a report, so the first mate keeps the task there.";
+    const prompt = (computers?: Parameters<typeof buildCrewmateSystemPrompt>[7]) =>
+      buildCrewmateSystemPrompt(
+        "claude",
+        undefined,
+        undefined,
+        undefined,
+        false,
+        undefined,
+        undefined,
+        computers,
+      );
+    expect(prompt({ workers: [{ name: "Kun's Mac mini" }] })).toContain(rule);
+    // With one computer nothing can move.
+    expect(prompt()).not.toContain(rule);
+  });
+
   it("names the files command in the computers paragraph once its shell has it (INF-2468)", () => {
     // The captain on INF-2468: "isn't this fundamentally about a file
     // transport protocol between infinitary connected machines?"

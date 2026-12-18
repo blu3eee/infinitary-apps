@@ -60,6 +60,11 @@ const ADOPTER_PID = 1;
 const CALLER_GONE = "The run's caller has ended, so the run left the line; nothing started.";
 // i18n-exempt: a journal line for reading later, never shown in the window
 const MOVING_WHY = "its task is moving to another computer";
+
+/** What a heavy run's command answers when its task's move takes it out of the line. */
+// i18n-exempt: served to the crewmate's model, which reads it in English
+export const MOVE_REFUSAL_WORDS =
+  "This task is moving to another computer, so this run left the line before it started; nothing ran. End this turn and run it again once the task continues there.";
 const MIB = 1024 ** 2;
 /**
  * How long a run that fits may start ahead of a bigger run first in line,
@@ -993,9 +998,7 @@ export class LoadLine {
   private moveRefusal(): Error {
     this.leaveForMoves();
     // The crewmate reads this through the wrapper: its move waits for this command to end.
-    return new Error(
-      "This task is moving to another computer, so this run left the line before it started; nothing ran. End this turn and run it again once the task continues there.",
-    );
+    return new Error(MOVE_REFUSAL_WORDS);
   }
 
   private runOf(id: string): LoadRun {

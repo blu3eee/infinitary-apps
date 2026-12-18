@@ -301,6 +301,9 @@ function sendPinned(
   return (async () => {
     const address = addresses[0] as string;
     const headers: Record<string, string> = Object.fromEntries(new Headers(init.headers));
+    // Node's request sends none, and a firewall in front of a server may refuse a request with
+    // no User-Agent before the server can answer with its sign-in.
+    if (!("user-agent" in headers)) headers["user-agent"] = "infinitary";
     const body =
       init.body === undefined || init.body === null
         ? undefined

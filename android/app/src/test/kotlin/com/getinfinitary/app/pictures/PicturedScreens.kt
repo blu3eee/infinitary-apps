@@ -17,6 +17,7 @@ val PICTURED_SCREENS: List<PicturedScreen> = listOf(
     PicturedScreen("card-log-reader") { CardLogPicture() },
     PicturedScreen("card-sound-strip") { CardSoundPicture() },
     PicturedScreen("card-stopped") { CardStoppedPicture() },
+    PicturedScreen("card-bar") { CardBarPicture() },
     PicturedScreen("task-timeline") { TaskTimelinePicture() },
     PicturedScreen("record-tabs") { RecordTabsPicture() },
     PicturedScreen("card-files") { CardFilesPicture() },
